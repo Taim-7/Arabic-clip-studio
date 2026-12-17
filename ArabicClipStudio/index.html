@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="studio-token" content="__TOKEN__" />
+    <title>Arabic Clip Studio</title>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img class="brand-icon" src="/favicon.png" alt="" width="32" height="32" />
+        <h1>Arabic Clip Studio <small>3.27</small></h1>
+      </div>
+      <div class="header-actions"><button id="openRecordings" class="quiet" aria-controls="recordingsDrawer" aria-haspopup="dialog">Recordings</button>
+        <button id="downloadDiagnostics" class="quiet" title="Download reports, logs, saved AI replies and audio context in one ZIP">Download diagnostics</button>
+        <button id="diagnosticsButton" class="icon-button" aria-label="System and models" title="System and models">⚙︎</button></div>
+    </header>
+    <section id="processingStatus" class="processing-status" aria-label="Processing status" data-state="connecting">
+      <div class="processing-copy"><div class="processing-heading" role="status" aria-live="polite" aria-atomic="true">
+        <span id="processingState" class="processing-state">Connecting…</span><strong id="processingStage" hidden></strong><span id="processingPercent" hidden></span>
+      </div><p id="processingMessage" hidden></p><p id="processingRecording" dir="auto" hidden></p><p id="runtimeVersionNotice" class="version-alert" role="alert" hidden></p></div>
+      <div class="processing-actions"><span id="processingUpdated" class="muted" hidden></span><button id="processingJobs" class="quiet">Jobs</button><button id="processingCancel" class="quiet" hidden>Cancel</button></div>
+      <progress id="processingProgress" max="100" aria-label="Current stage progress" hidden></progress>
+      <div id="notice" role="status" class="notice" hidden></div>
+    </section>
+    <div class="shell">
+      <dialog id="recordingsDrawer" class="recordings-sidebar" aria-labelledby="recordingsHeading">
+        <div class="drawer-heading"><h2 id="recordingsHeading">Recordings</h2><button id="closeRecordings" class="quiet">Close</button></div>
+        <button id="newButton" class="primary wide">+ New recording</button>
+        <label class="project-search">Find a project<input id="projectSearch" type="search" placeholder="Search by name" /></label>
+        <div id="projects" class="project-list"></div>
+        <button id="trashButton" class="quiet wide">Trash</button>
+        <details id="jobsPanel" class="jobs" hidden>
+          <summary>Processing <span id="jobCount"></span></summary>
+          <button id="clearMessages" class="quiet wide">Clear finished messages</button>
+          <div id="jobs"></div>
+        </details>
+        <p class="sidebar-note">Local editing. Downloads and setup need an internet connection.</p>
+      </dialog>
+      <main>
+        <section id="importPanel" class="card">
+          <button id="closeImport" class="quiet import-close" hidden>Back to editor</button>
+          <h2>New recording</h2>
+          <p class="muted import-help">Choose a source and a clip length. Preview the cuts and captions before exporting.</p>
+          <label class="source-type">Recording source<select id="sourceType">
+            <option value="local">File on this computer</option>
+            <option value="youtube">YouTube link</option>
+          </select></label>
+          <div id="youtubeSourceFields" class="grid2" hidden>
+            <label>YouTube video link<input id="youtubeUrl" type="url" inputmode="url"
+              placeholder="https://www.youtube.com/watch?v=…" />
+              <small>Paste one video or Short you have permission to download.</small></label>
+            <label>Download quality<select id="downloadHeight">
+              <option value="1080">Up to 1080p · sharper</option>
+              <option value="720">Up to 720p · smaller download</option>
+            </select><small>Higher resolutions use more disk space. Audio keeps its available quality.</small></label>
+          </div>
+          <div id="localSourceFields" class="grid2">
+            <label
+              >Video or audio file<input
+                id="sourceFile"
+                type="file"
+                accept="video/*,audio/*,.mkv,.flac,.m4a" /></label
+            ><label
+              >Or use a local file path<input
+                id="sourcePath"
+                placeholder="C:\Videos\lecture.mp4"
+              /><small
+                >Uses the original file without copying it.</small
+              ></label
+            >
+          </div>
+          <details id="importSubtitleOptions">
+            <summary>Use existing subtitles</summary>
+            <label>Subtitle file<input type="file" id="srtFile" accept=".srt" />
+              <small>An SRT file supplies the transcript and timings.</small></label>
+          </details>
+          <div id="targetHome"></div>
+          <section id="clipTarget" aria-label="Automatic selection">
+            <div class="grid2">
+              <label for="clipPreset">Automatic clip length
+                <select id="clipPreset" aria-describedby="lengthHelp">
+                  <option value="900">Full answers · up to 15 min</option>
+                  <option value="180">YouTube Shorts · up to 3 min</option>
+                  <option value="60">TikTok · target up to 1 min</option>
+                  <option value="custom">Custom limit…</option>
+                </select>
+              </label>
+              <label id="customTarget" hidden>Maximum seconds
+                <input id="automaticLimit" type="number" min="5" max="900" step="1" value="900" required />
+              </label>
+            </div>
+            <small id="lengthHelp">Selection skips longer answers instead of cutting them short.</small>
+            <p id="modelLine" role="status" aria-live="polite">Checking local models…</p>
+            <button type="button" class="text-button" id="chooseLocalModel">Choose model</button>
+          </section>
+          <details id="importProcessingOptions">
+            <summary>Speech, local AI and short-post filters</summary>
+            <div id="processingFieldsHome"></div>
+            <div id="processingFields">
+              <label>Speech language<select id="language">
+                <option value="auto" selected>Automatic · keep the spoken language</option>
+                <option value="ar">Arabic</option>
+                <option value="en">English</option>
+              </select></label>
+              <div class="grid3">
+                <label>Speech model<select id="model">
+                  <option value="large-v3">Large v3 · accuracy first</option>
+                  <option value="large-v3-turbo">Large v3 turbo · faster</option>
+                  <option value="medium">Medium · lighter</option>
+                  <option value="small">Small · quick draft</option>
+                </select></label>
+                <label>Processing device<select id="device">
+                  <option value="auto">Automatic · GPU, then CPU</option>
+                  <option value="cuda">NVIDIA GPU only</option>
+                  <option value="cpu">CPU only</option>
+                </select></label>
+                <label>Local AI model<input id="ollama" list="ollamaModels" placeholder="Optional: qwen3.5:9b" />
+                  <datalist id="ollamaModels"></datalist>
+                  <small>Leave blank to find clips using pauses and sentence endings.</small>
+                </label>
+              </div>
+              <div class="grid2">
+                <label>Minimum filter (seconds)<input id="minLength" type="number" value="5" min="5" max="300" /></label>
+                <label>Maximum filter (seconds)<input id="maxLength" type="number" value="180" min="5" max="900" /></label>
+              </div>
+              <small>With AI, these filter Short posts, not All clips. Without AI, they set the range for pause-based suggestions. The automatic limit always applies.</small>
+            </div>
+            <label>Names or terms likely to appear<textarea id="vocabulary" dir="auto" rows="2"
+                placeholder="ابن تيمية، عبد الرزاق، الألباني"></textarea>
+              <small>Helps speech recognition with names and specialist terms.</small>
+            </label>
+          </details>
+          <div class="footer-row">
+            <button id="createButton" class="primary">Create project</button>
+          </div>
+          <progress id="uploadProgress" max="100" value="0" hidden></progress>
+        </section>
+        <section id="empty" class="welcome" hidden>
+          <h2>Choose a saved project</h2>
+          <p>Your transcript, clip edits and exports stay together.</p>
+        </section>
+        <section id="workspace" hidden>
+          <div class="workspace-title">
+            <div class="project-heading"><h2 id="projectName" dir="auto"></h2>
+              <p id="projectMeta" class="muted"></p></div>
+            <div class="actions"><span id="saveState" class="muted" role="status"></span>
+              <button id="saveButton" class="primary" disabled>Save edits</button>
+              <details class="project-menu"><summary aria-label="Project options">•••</summary>
+                <div><button id="renameProject" class="quiet">Rename</button>
+                  <button id="deleteProject" class="danger">Remove project</button></div>
+              </details></div>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Project workspace">
+            <button id="reviewTab" role="tab" aria-controls="reviewPane" aria-selected="true" tabindex="0">
+              Edit clips <span id="clipCount">0</span></button
+            ><button id="transcriptTab" role="tab" aria-controls="transcriptPane" aria-selected="false" tabindex="-1">
+              Transcript</button
+            ><button id="exportsTab" role="tab" aria-controls="exportsPane" aria-selected="false" tabindex="-1">
+              Exports <span id="exportCount">0</span>
+            </button>
+          </div>
+          <div id="reviewPane" class="review-layout" role="tabpanel" aria-labelledby="reviewTab">
+            <section id="clipPreview" class="preview-card" aria-label="Clip preview" tabindex="-1">
+                <div class="preview-heading"><label class="passage-picker"><span class="sr-only">Selected clip</span><select id="clipPicker" dir="auto"></select></label>
+                  <label class="preview-mode"><span class="sr-only">Preview view</span><select id="previewMode">
+                    <option value="source">Source view</option><option value="output" selected>Export frame</option></select></label>
+                  <button id="focusPlayer" class="quiet" aria-pressed="false" title="Hide the clip list and settings for a wider player">Focus player</button>
+                  <a id="jumpToClips" class="button quiet workspace-jump" href="#clipCollection">Clips</a>
+                </div>
+                <div class="transport" role="group" aria-label="Preview playback">
+                  <button id="playClip" class="primary" title="Play the complete selected clip">Play clip</button>
+                  <button id="pausePlayback" class="quiet" title="Pause playback">Pause</button>
+                  <button id="playStart" class="quiet" title="Play the first 8 seconds inside this clip">Play start</button>
+                  <button id="playEnd" class="quiet" title="Play the last 8 seconds inside this clip">Play end</button>
+                </div>
+                <div id="previewStage" class="preview-stage"><div id="videoFrame" class="video-frame">
+                  <video id="player" controls preload="metadata" playsinline></video>
+                  <div id="captionOverlay" class="caption-overlay" dir="auto" aria-hidden="true"><span id="captionText"></span></div>
+                </div></div>
+                <div id="previewError" class="warning" hidden><p id="previewErrorText"></p>
+                  <button id="retryPlayback" class="quiet">Retry playback</button></div>
+                <div class="playback-strip"><span id="playbackStatus" class="muted" role="status">Choose a clip to preview</span><span id="clock">0:00</span></div>
+                <p id="boundaryStatus" class="boundary-status" role="status" hidden></p>
+                <details class="playback-tools"><summary>Playback tools</summary>
+                  <div class="actions"><button id="previewButton" class="quiet">Make compatible preview</button><button id="relinkButton" class="quiet">Locate moved recording</button></div>
+                  <label>Playback speed<select id="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+                </details>
+            </section>
+            <section id="clipEditor" class="trim-card" aria-label="Trim selected clip" hidden>
+                <div id="trimPane">
+                  <div class="trim-heading"><h3>Trim</h3><span id="clipLength" class="muted"></span></div>
+                  <div class="trim-times">
+                    <div><label id="startTimeLabel">Start<input id="clipStart" type="text" inputmode="decimal" autocomplete="off" /></label>
+                      <div class="boundary-actions"><button id="setStartHere" class="text-button" title="Set the start to the current playhead">Set from playhead</button><button id="hearStartContext" class="text-button" title="Hear 4 seconds before and after the start">Start context</button></div></div>
+                    <div><label id="endTimeLabel">End<input id="clipEnd" type="text" inputmode="decimal" autocomplete="off" /></label>
+                      <div class="boundary-actions"><button id="setEndHere" class="text-button" title="Set the end to the current playhead">Set from playhead</button><button id="hearEndContext" class="text-button" title="Hear 4 seconds before and after the end">End context</button></div></div>
+                  </div>
+                  <details id="fineTrim" class="fine-trim"><summary>Fine trim and nearby words</summary>
+                    <div class="trim-track"><span class="trim-rail"></span><span id="trimSelection" class="trim-selection"></span>
+                      <input id="startRange" type="range" step="0.05" aria-label="Clip start" />
+                      <input id="endRange" type="range" step="0.05" aria-label="Clip end" /></div>
+                    <div class="trim-scale muted"><span id="trimScaleStart"></span><span id="trimScaleEnd"></span></div>
+                    <div class="trim-tools"><span id="trimTarget" class="muted">Adjusting start</span>
+                      <button id="trimEarlier" class="quiet" aria-label="Move selected edge half a second earlier">−0.5s</button>
+                      <button id="trimLater" class="quiet" aria-label="Move selected edge half a second later">+0.5s</button>
+                      <button id="trimPlayhead" class="quiet">Use playhead</button>
+                      <button id="hearEdge" class="quiet">Hear start</button></div>
+                    <div id="edgeWords" class="edge-words" dir="auto" aria-label="Words near the selected edge"></div>
+                  </details>
+                </div>
+            </section>
+            <div class="collection-slot"><section id="clipCollection" class="collection-panel" aria-label="Saved clips" tabindex="-1">
+              <div class="panel-heading"><h3>Clips</h3><span class="muted" id="collectionCount"></span>
+                <a id="jumpToPreview" class="button quiet workspace-jump" href="#clipPreview">Preview</a>
+              </div>
+              <div class="collection-create">
+                <button id="rebuildSuggestions" class="primary wide" aria-describedby="rebuildNote">Find clips automatically</button>
+                <p id="rebuildNote" class="muted">A successful search replaces earlier automatic cuts.</p>
+                <div class="collection-actions"><button id="addClip" class="quiet">+ Add clip</button>
+                  <button id="suggestAgain" class="quiet" title="Add suggestions to this list">Find more</button></div>
+                <p id="nextSelection" class="muted"></p>
+                <button id="selectionSettings" class="text-button wide">Selection settings</button>
+              </div>
+              <div class="collection-filters" role="group" aria-label="Clip list view">
+                <button id="showAllClips" class="quiet" type="button" aria-pressed="true">All clips</button>
+                <button title="Audio-checked, self-contained automatic clips within your short-post filters. Edited and manual clips stay in All clips." id="showShortPosts" class="quiet" type="button" aria-pressed="false">Short posts</button>
+                <button id="showPassages" class="quiet" type="button" aria-pressed="false" hidden>Passages</button>
+              </div>
+              <div class="collection-scroll">
+                <div id="selectionRecovery" class="selection-recovery" hidden>
+                  <p id="selectionRecoveryText" class="muted"></p>
+                  <button id="retryShortAnswers" class="quiet wide">Include short answers and retry</button>
+                </div>
+                <div id="clips" class="clip-list"></div>
+                <div id="passageList" hidden></div>
+                <details class="passage-options"><summary>Tools</summary>
+                  <div class="report-actions">
+                    <button id="copySelectionDetails" class="quiet" hidden>View full report</button>
+                    <button id="readSelectionReasons" class="quiet" hidden>Read rejection reasons</button>
+                    <button id="retrySavedAudio" class="quiet" aria-describedby="savedAudioRetryNote" hidden>Retry saved audio checks</button>
+                    <button id="importReviewedClips" class="quiet">Import reviewed clips</button>
+                    <input id="reviewedClipsFile" type="file" accept=".json,application/json" hidden>
+                    <p id="savedAudioRetryNote" class="sr-only" hidden>Reuses saved text decisions. Find clips automatically reassesses rejected points.</p>
+                    <button id="includeShortAnswers" class="quiet" title="Set the minimum to 5 seconds and allow at least 180 seconds for complete answers. Rebuild to apply.">Include short answers</button>
+                  </div>
+                  <details id="warningPanel" class="warning-panel" hidden>
+                    <summary id="warningSummary">Messages</summary>
+                    <div class="warning-body">
+                      <div class="actions"><button id="dismissWarnings" class="quiet">Dismiss these warnings</button></div>
+                      <div id="warnings" class="warning"></div>
+                    </div>
+                  </details>
+                </details>
+              </div>
+            </section></div>
+            <section class="workbench-card" aria-label="Clip settings">
+              <div class="panel-heading"><h3>Clip settings</h3></div>
+              <div class="workbench-toolbar">
+                <div class="workbench-tabs" role="tablist" aria-label="Clip tools">
+                  <button id="clipsTab" role="tab" aria-controls="clipsPane" aria-selected="true">Details</button>
+                  <button id="subtitleTab" role="tab" aria-controls="subtitlePane" aria-selected="false" tabindex="-1">Captions</button>
+                  <button id="outputTab" role="tab" aria-controls="outputPane" aria-selected="false" tabindex="-1">Output</button>
+                </div>
+                <div class="export-actions"><button id="renderActive" class="primary">Export this clip</button>
+                  <button id="renderChecked" class="quiet">Export checked clips</button></div>
+              </div>
+              <div class="inspector-scroll">
+                <div id="clipsPane" role="tabpanel" aria-labelledby="clipsTab">
+                  <label>Clip title<input id="clipTitle" dir="auto" /></label>
+                  <button id="includeQuestion" class="quiet wide">Restore complete passage</button>
+                  <section class="source-context" aria-label="Source context">
+                    <div class="context-heading"><h3>Source context</h3><button id="playContext" class="text-button">Play context</button></div>
+                    <p class="muted">Compare the words inside and outside both cuts.</p>
+                    <div id="contextText" class="context-text"></div>
+                    <button id="copyCutDetails" class="quiet wide">Copy cut details</button>
+                  </section>
+                  <details id="timingReviewPanel" class="context-details" hidden>
+                    <summary id="timingReviewSummary">Unaccepted passages</summary>
+                    <p class="muted">These passages passed text review and need a check of the audio joins or caption words.</p>
+                    <div id="timingReviewList" class="clip-list"></div>
+                  </details>
+                </div>
+                <div id="subtitlePane" role="tabpanel" aria-labelledby="subtitleTab" hidden>
+                  <label class="checkbox"><input id="burnCaptions" type="checkbox" checked />Show captions on video</label>
+              <div>
+                <h3>Subtitle style</h3>
+                <div class="grid2">
+                  <label
+                    >Text size<input
+                      id="fontSize"
+                      type="number"
+                      value="56"
+                      min="20"
+                      max="100" /></label
+                  ><label
+                    ><span id="captionSpacingLabel">Bottom spacing</span><input
+                      id="captionMargin"
+                      type="number"
+                      value="210"
+                      min="0"
+                      max="600"
+                  /></label>
+                </div>
+                <div class="grid2">
+                  <label>Position<select id="captionPosition">
+                    <option value="7">Top left</option><option value="8">Top centre</option><option value="9">Top right</option>
+                    <option value="4">Middle left</option><option value="5">Middle centre</option><option value="6">Middle right</option>
+                    <option value="1">Bottom left</option><option value="2" selected>Bottom centre</option><option value="3">Bottom right</option>
+                  </select></label>
+                  <label>Font<select id="captionFont"><option>Tahoma</option><option>Arial</option><option>DejaVu Sans</option></select></label>
+                  <label>Text colour<input id="captionColour" type="color" value="#ffffff" /></label>
+                  <label>Outline colour<input id="outlineColour" type="color" value="#101010" /></label>
+                  <label>Outline / box padding<input id="outlineWidth" type="number" min="0" max="6" step="0.5" value="3" /></label>
+                  <label>Shadow<input id="captionShadow" type="number" min="0" max="5" step="0.5" value="1" /></label>
+                  <label class="checkbox"><input id="captionBold" type="checkbox" />Bold text</label>
+                  <label class="checkbox"><input id="captionBox" type="checkbox" />Background box</label>
+                  <label>Box colour<input id="backgroundColour" type="color" value="#000000" /></label>
+                  <label>Box opacity (%)<input id="backgroundOpacity" type="number" min="0" max="100" value="50" /></label>
+                </div>
+                <button id="resetCaptionStyle" class="quiet">Reset caption style</button>
+                <p class="muted">The preview updates immediately. Export again to change a saved video's subtitle style.</p>
+                <p class="muted">
+                  Values scale with the export. Preview fonts and line breaks are approximate.
+                  Caption preferences are remembered in this browser. Re-export to apply changes to saved videos.
+                  Edited words use approximate timing within their transcript
+                  entry.
+                </p>
+              </div>
+                </div>
+                <div id="outputPane" role="tabpanel" aria-labelledby="outputTab" hidden>
+                  <div class="grid2">
+                    <label>Picture layout<select id="layout"><option value="fit">Vertical · full picture</option><option value="crop" selected>Vertical · crop to fill</option><option value="original">Original shape</option></select></label>
+                    <label>Quality<select id="quality"><option value="1920">1080p</option><option value="1280" selected>720p</option></select></label>
+                  </div>
+                  <label id="cropControl" hidden>Horizontal crop<input id="cropPosition" type="range" min="0" max="100" value="50" /></label>
+                  <label>Encoder<select id="encoder"><option value="auto">Automatic · NVIDIA first</option><option value="nvenc">NVIDIA only</option><option value="cpu">CPU</option></select></label>
+                </div>
+
+              </div>
+            </section>
+          </div>
+          <section id="transcriptPane" class="card" role="tabpanel" aria-labelledby="transcriptTab" hidden>
+            <div class="section-title">
+              <div>
+                <h3>Transcript</h3>
+                <p class="muted">
+                  Correct names and quotations. Orange entries have lower
+                  speech-recognition confidence.
+                </p>
+              </div>
+              <a id="downloadTranscript" class="button quiet" href="#"
+                >Download saved SRT</a
+              >
+            </div>
+            <label
+              >Search the transcript<input
+                id="transcriptSearch"
+                placeholder="Search Arabic or English text"
+                dir="auto"
+            /></label>
+            <div id="transcript" class="transcript"></div>
+            <div class="actions">
+              <button id="moreTranscript" class="quiet" hidden>
+                Show more entries
+              </button>
+            </div>
+          </section>
+          <section id="exportsPane" class="card" role="tabpanel" aria-labelledby="exportsTab" hidden>
+            <h3>Finished exports</h3>
+            <p class="muted">
+              Every export keeps its own file. SRT and ASS captions are
+              available even when captions are off in the video.
+            </p>
+            <div id="exports"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+    <dialog id="selectionSettingsDialog" aria-labelledby="selectionSettingsHeading">
+      <div class="section-title"><h2 id="selectionSettingsHeading">Selection settings</h2><button id="closeSelectionSettings" class="quiet">Done</button></div>
+      <p class="muted">These settings apply when you next find clips or re-transcribe audio.</p>
+      <div id="selectionSettingsContent"></div>
+      <div id="recognitionRepair" class="retranscribe-settings" hidden><button id="retryTranscription" class="quiet" hidden>Re-transcribe audio</button>
+        <p class="muted">Use this when the saved words use the wrong language. It replaces the transcript and runs clip selection again.</p></div>
+    </dialog>
+    <dialog id="cutDetailsDialog" aria-labelledby="cutDetailsHeading">
+      <div class="section-title"><h2 id="cutDetailsHeading">Cut details</h2><button id="closeCutDetails" class="quiet">Close</button></div>
+      <p id="cutDetailsNote" class="muted">Copy these times and nearby words when reporting a bad cut. The recording path is omitted.</p>
+      <textarea id="cutDetailsText" readonly rows="12" aria-label="Clip times and surrounding text"></textarea>
+      <button id="copyCutText" class="primary">Copy text</button>
+    </dialog>
+    <dialog id="systemDialog" aria-labelledby="systemHeading">
+      <div class="section-title">
+        <h2 id="systemHeading">System and models</h2>
+        <button id="closeSystem" class="quiet">Close</button>
+      </div>
+      <div id="systemResults"></div>
+      <button id="refreshSystem" class="primary">Check again</button>
+      <button id="startLocalAI" class="quiet">Check / start local AI</button>
+    </dialog>
+    <dialog id="trashDialog" aria-labelledby="trashHeading">
+      <div class="section-title">
+        <h2 id="trashHeading">Trash</h2>
+        <button id="closeTrash" class="quiet">Close</button>
+      </div>
+      <p class="muted">Restore a removed project, or delete its app files permanently to free disk space. Original recordings outside this app stay on your computer.</p>
+      <p id="trashError" class="warning" hidden></p>
+      <div id="trashProjects"></div>
+    </dialog>
+    <dialog id="removeDialog" aria-labelledby="removeHeading">
+      <h2 id="removeHeading">Remove project?</h2>
+      <p id="removeName" dir="auto"></p>
+      <p id="removeMessage"></p>
+      <p id="removeError" class="warning" hidden></p>
+      <div class="actions">
+        <button id="cancelRemove" class="quiet">Keep project</button>
+        <button id="confirmRemove" class="danger">Move to Trash</button>
+      </div>
+    </dialog>
+  </body>
+</html>

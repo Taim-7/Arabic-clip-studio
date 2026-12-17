@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip diagnostic review</title>
+<style>
+
+:root { color-scheme:dark; font:16px/1.8 "Segoe UI",system-ui,sans-serif; background:#0c0e12; color:#dde3ed; --line:#354050; --muted:#adb8c8; --accent:#d7b57c; }
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#475466 #12161d; }
+[hidden] { display:none!important; }
+body { margin:0; }
+button,input,select { font:inherit; }
+button { cursor:pointer; padding:11px 16px; border:1px solid #485467; border-radius:6px; background:#232b37; color:#dbe3ee; font-size:14px; }
+button:disabled { opacity:.4; cursor:default; }
+button:hover:not(:disabled) { background:#303c4d; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#19150e; font-weight:650; }
+input,select { width:100%; padding:11px; border:1px solid #465267; border-radius:5px; background:#10141a; color:#e1e7ef; font-size:15px; }
+input::placeholder { color:#9aa7b9; }
+h1,h2,h3,h4,p { margin:0; }
+p { overflow-wrap:anywhere; }
+header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:24px; padding:24px 30px; border-bottom:1px solid var(--line); background:#15191f; }
+header h1 { font-size:23px; font-weight:600; }
+header p { margin-top:5px; font-size:14px; color:var(--muted); }
+.counts { display:flex; gap:26px; flex-wrap:wrap; color:var(--muted); font-size:12px; }
+.counts strong { display:block; font-size:20px; font-weight:600; color:#d4deec; }
+.counts .accepted strong { color:#a2d4b6; }
+.counts .rejected strong { color:#e2bc88; }
+.layout { display:grid; grid-template-columns:300px minmax(0,1fr); min-height:calc(100vh - 108px); }
+aside { display:flex; flex-direction:column; position:sticky; top:0; height:100vh; min-height:0; border-right:1px solid var(--line); background:#12161c; }
+.filters { display:grid; gap:17px; padding:22px 17px 12px; }
+label { display:grid; gap:7px; color:var(--muted); font-size:13px; }
+#matchCount { padding:0 17px 14px; font-size:12px; color:var(--muted); }
+.decision-list { flex:1; min-height:0; padding:0 12px 20px; overflow:auto; }
+.decision-link { display:block; width:100%; margin:7px 0; padding:15px 13px; border-color:#344052; background:#191f29; text-align:start; }
+.decision-link.active { border-color:#8e7248; background:#2c281f; box-shadow:inset 3px 0 var(--accent); }
+.decision-link small { display:block; margin-top:4px; font-size:12px; color:#b1bfd1; }
+.decision-link strong { display:block; margin-top:9px; font-size:16px; font-weight:500; line-height:1.9; overflow-wrap:anywhere; }
+.decision-link .verdict { font-size:12px; color:#cfb78f; }
+.decision-link[data-status="accepted"] .verdict,.decision-link[data-status="accepted_in_run"] .verdict { color:#a2d4b6; }
+.files { padding:17px; border-top:1px solid var(--line); font-size:13px; }
+.files summary { color:#c1ccdc; cursor:pointer; }
+.files a { display:block; margin-top:12px; color:#d8bc92; }
+main { width:100%; max-width:1400px; min-width:0; margin:0 auto; padding:30px 36px 60px; }
+.coverage { margin-bottom:26px; padding:14px 17px; border:1px solid #615138; border-radius:6px; background:#211e18; color:#d9c6a6; font-size:13px; }
+.decision-header { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:16px; }
+.decision-header h2 { font-size:25px; font-weight:600; line-height:1.8; overflow-wrap:anywhere; }
+.decision-header .reference { margin-top:9px; font-size:14px; color:#b1bfd1; }
+.badge { display:inline-block; padding:5px 11px; border:1px solid #7e6743; border-radius:5px; background:#2b251c; color:#e6cca5; font-size:13px; white-space:nowrap; }
+.badge.accepted,.badge.accepted_in_run { border-color:#4d7b60; background:#1e2b23; color:#b8e0c7; }
+.reason { margin-top:24px; color:#ccd6e5; font-size:18px; line-height:2; }
+.transport { display:flex; align-items:center; flex-wrap:wrap; gap:13px; margin:25px 0 10px; }
+.transport .primary { min-width:145px; }
+.playback-status { min-height:25px; margin-bottom:26px; font-size:14px; color:var(--muted); }
+.edge-tabs { display:flex; gap:12px; padding:0 0 17px; }
+.edge-tabs button { min-width:150px; font-size:15px; }
+.edge-tabs button[aria-selected="true"] { background:#302a20; color:#e7c99a; border-color:#92764c; }
+.edges { display:block; }
+.edge { min-width:0; padding:26px; border:1px solid var(--line); border-radius:9px; background:#151a22; }
+.edge-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:13px; margin-bottom:19px; }
+.edge h3 { font-size:19px; font-weight:600; }
+.edge-heading time { color:#e2c393; font:15px ui-monospace,Consolas,monospace; }
+.edge audio { display:block; width:100%; height:46px; margin:16px 0; }
+.audio-note { margin:13px 0 20px; color:#b6c2d4; font-size:13px; line-height:1.9; }
+.sample-track { position:relative; height:6px; margin:12px 0 4px; border-radius:4px; background:#404e62; }
+.sample-track i { position:absolute; top:-4px; left:var(--cut); width:2px; height:14px; background:#e2c08b; }
+.context-section { margin-top:23px; padding-top:20px; border-top:1px solid #354153; }
+.context-section h4 { margin-bottom:14px; color:#c5d0e0; font-size:14px; font-weight:600; }
+.context-section p { margin-top:12px; padding:17px 19px; border:1px solid #344154; border-radius:6px; background:#10141b; font:20px/2.15 Tahoma,"Segoe UI",sans-serif; }
+.context-section p small { display:block; margin-bottom:5px; color:#a1b3cd; font:12px/1.9 ui-monospace,Consolas,monospace; direction:ltr; text-align:start; }
+.context-section.crosses_cut p { border-color:#75603e; background:#29231a; color:#ead1ac; }
+.context-section .timed-context { margin-top:12px; padding:4px 12px 12px; border:1px solid #75603e; border-radius:6px; }
+.context-section .timed-context p { padding:9px 13px; }
+.context-section .empty { padding:0; border:0; background:transparent; color:#a3b1c7; font:14px/1.8 "Segoe UI",sans-serif; }
+.evidence { margin-top:27px; padding-top:20px; border-top:1px solid var(--line); }
+.evidence summary { color:#c1cfe3; font-size:15px; cursor:pointer; }
+.evidence p { padding:20px 0; font:20px/2.15 Tahoma,"Segoe UI",sans-serif; }
+.evidence pre { padding:20px; border:1px solid var(--line); border-radius:6px; background:#11161e; color:#c1cfe3; font:14px/1.9 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.empty-review { padding:70px 24px; color:var(--muted); text-align:center; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media(max-width:1050px) { .layout { grid-template-columns:250px minmax(0,1fr); } main { padding:25px 22px 50px; } .edge { padding:20px; } .decision-header h2 { font-size:22px; } .context-section p { font-size:19px; } }
+@media(max-width:760px) { header { padding:20px 17px; } header h1 { font-size:21px; } .counts { gap:16px; } .counts strong { display:inline; margin-right:5px; font-size:16px; } .layout { display:block; } aside { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); } .filters { grid-template-columns:1fr 1fr; padding:17px; gap:14px; } .decision-list { display:flex; gap:10px; max-height:230px; padding:0 17px 17px; } .decision-link { flex:0 0 235px; margin:0; } .decision-link strong { font-size:15px; } main { padding:24px 15px 50px; } .edge { padding:18px; } .edge-tabs { gap:10px; } .edge-tabs button { flex:1; min-width:0; } .transport button { flex:1; } .context-section p { font-size:19px; padding:15px; } }
+</style>
+</head>
+<body>
+<header><div><h1>Clip diagnostic review</h1><p>Accepted and rejected cuts, with source context and audio.</p></div><div class="counts">__COUNTS__</div></header>
+<div class="layout">
+<aside aria-label="Decision list">
+<div class="filters"><label>Show<select id="status"><option value="all">All decisions</option><option value="accepted">Accepted / passed this run</option><option value="rejected">Rejected</option><option value="saved">Manual / other saved clips</option></select></label><label>Find<input id="search" type="search" placeholder="Time, word or reason"></label></div>
+<p id="matchCount" role="status"></p><nav id="decisionList" class="decision-list" aria-label="Choose a decision">__NAVIGATION__</nav>
+<details class="files"><summary>Pack files</summary><a href="manifest.json">Coverage and missing files</a><a href="decisions.json">Complete decision evidence</a><a href="transcript.json">Full saved transcript</a><a href="selection-report.json">Run report</a></details>
+</aside>
+<main><p class="coverage">Extract the ZIP before playing audio. This page shows saved evidence; it changes no approval. __COVERAGE__</p>
+<p id="emptyReview" class="empty-review" hidden>No decisions match this filter.</p>
+__DECISIONS__
+</main>
+</div>
+<script>
+"use strict";
+const statusFilter=document.getElementById('status'),search=document.getElementById('search');
+const links=[...document.querySelectorAll('.decision-link')],cards=new Map([...document.querySelectorAll('article')].map(card=>[card.id,card]));
+const searchText=new Map([...cards].map(([id,card])=>[id,card.textContent.toLowerCase()]));
+let selected=null,activeAudio=null,boundedAudio=null,boundedEnd=null,previewFrame=null;
+function stopAudio(){if(previewFrame!==null)cancelAnimationFrame(previewFrame);previewFrame=null;boundedAudio=null;boundedEnd=null;if(activeAudio)activeAudio.pause();}
+function choose(id,focus=false){if(!cards.has(id))return;stopAudio();selected=id;for(const [name,card] of cards)card.hidden=name!==id;for(const link of links){const current=link.dataset.target===id;link.classList.toggle('active',current);link.setAttribute('aria-current',String(current));if(current&&focus)link.focus();}document.getElementById('emptyReview').hidden=true;}
+function filter(){const query=search.value.trim().toLowerCase(),value=statusFilter.value;let visible=[];for(const link of links){const s=link.dataset.status;link.hidden=!((value==='all'||value==='accepted'&&['accepted','accepted_in_run'].includes(s)||value==='rejected'&&s.startsWith('rejected')||value==='saved'&&['manual','saved_needs_review'].includes(s))&&searchText.get(link.dataset.target).includes(query));if(!link.hidden)visible.push(link);}document.getElementById('matchCount').textContent=visible.length+' of '+links.length+' decisions';if(!visible.some(link=>link.dataset.target===selected)){if(visible.length)choose(visible[0].dataset.target);else{stopAudio();selected=null;for(const card of cards.values())card.hidden=true;document.getElementById('emptyReview').hidden=false;}}}
+function tickPreview(){previewFrame=null;if(!boundedAudio||boundedAudio.paused)return;if(boundedAudio.currentTime>=boundedEnd){const audio=boundedAudio,end=boundedEnd;boundedAudio=null;boundedEnd=null;audio.pause();if(audio.currentTime>end)audio.currentTime=end;audio.closest('article').querySelector('.playback-status').textContent='Edge preview finished';}else previewFrame=requestAnimationFrame(tickPreview);}
+function showEdge(card,edge){for(const panel of card.querySelectorAll('.edge'))panel.hidden=panel.dataset.edge!==edge;for(const button of card.querySelectorAll('[data-edge-view]')){const current=button.dataset.edgeView===edge;button.setAttribute('aria-selected',String(current));button.tabIndex=current?0:-1;}}
+function playEdge(article,edge){showEdge(article,edge);const audio=article.querySelector('.edge[data-edge="'+edge+'"] audio');if(!audio)return;stopAudio();const cut=Number(audio.dataset.cut),duration=Number(audio.dataset.duration);boundedAudio=audio;boundedEnd=Math.min(duration,cut+4);audio.currentTime=Math.max(0,cut-4);article.querySelector('.playback-status').textContent=(edge==='opening'?'Start':'End')+' context · up to 4 seconds on either side of the cut';audio.play().catch(()=>{article.querySelector('.playback-status').textContent='Audio could not open. Extract the ZIP and check the sample file.';if(boundedAudio===audio){boundedAudio=null;boundedEnd=null;}});}
+for(const link of links){link.onclick=()=>choose(link.dataset.target);link.onkeydown=event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();const visible=links.filter(row=>!row.hidden),i=visible.indexOf(link);const target=event.key==='Home'?0:event.key==='End'?visible.length-1:(i+(event.key==='ArrowDown'?1:-1)+visible.length)%visible.length;if(visible[target])choose(visible[target].dataset.target,true);};}
+for(const card of cards.values()){
+for(const button of card.querySelectorAll('[data-edge-view]')){
+button.onclick=()=>{stopAudio();showEdge(card,button.dataset.edgeView);};
+button.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const edge=event.key==='Home'?'opening':event.key==='End'?'ending':button.dataset.edgeView==='opening'?'ending':'opening';stopAudio();showEdge(card,edge);card.querySelector('[data-edge-view="'+edge+'"]').focus();};
+}
+card.querySelector('[data-play="opening"]').onclick=()=>playEdge(card,'opening');card.querySelector('[data-play="ending"]').onclick=()=>playEdge(card,'ending');card.querySelector('[data-stop]').onclick=()=>{stopAudio();card.querySelector('.playback-status').textContent='Paused';};}
+document.addEventListener('play',event=>{if(event.target.tagName!=='AUDIO')return;if(activeAudio&&activeAudio!==event.target)activeAudio.pause();activeAudio=event.target;if(boundedAudio!==activeAudio){boundedAudio=null;boundedEnd=null;activeAudio.closest('article').querySelector('.playback-status').textContent='Playing the full '+activeAudio.closest('.edge').dataset.edge+' sample';}},true);
+document.addEventListener('playing',event=>{if(event.target===boundedAudio&&previewFrame===null)tickPreview();},true);
+document.addEventListener('timeupdate',event=>{if(event.target===boundedAudio&&boundedAudio.currentTime>=boundedEnd)tickPreview();},true);
+statusFilter.onchange=filter;search.oninput=filter;
+filter();
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arabic Clip Studio Benchmark</title>
+<style>
+:root{color-scheme:dark;--bg:#121416;--panel:#1d2126;--line:#363d45;--text:#eef1f5;--muted:#b4bec9;--accent:#82dec4}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",Tahoma,system-ui,sans-serif}
+main{max-width:1190px;margin:auto;padding:clamp(16px,4vw,46px)} header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:23px}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.035em;margin:0} h2{font-size:20px;margin:0} p{margin:0 0 12px}
+.muted,small{color:var(--muted)} .panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px}
+.evidence audio{display:block;width:100%;margin:3px 0 8px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start} .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.grid>.panel{min-width:0}
+nav{margin-bottom:14px} nav select{flex:1;min-width:130px} .player{display:block;width:100%;aspect-ratio:16/9;background:#090b0c;border-radius:8px;margin:12px 0}
+button,select,input,textarea{font:inherit} button,select,input[type=file]{color:var(--text);background:#242a31;border:1px solid #4b545e;border-radius:7px;padding:7px 11px}
+button{cursor:pointer} button:hover{background:#303740} button:disabled{opacity:.46;cursor:default} button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button[aria-pressed=true],.primary{color:#10251f;background:var(--accent);border-color:var(--accent);font-weight:650} .primary:hover{background:#9defda}
+input[type=file]{max-width:100%;word-break:break-word} textarea{display:block;width:100%;background:#15191c;border:1px solid #4b545e;border-radius:8px;color:var(--text);padding:8px;margin-top:5px;resize:vertical}
+.arabic{font:17px/1.85 Tahoma,"Segoe UI",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+.transcript{max-height:17rem;overflow:auto;background:#15191c;border-radius:8px;padding:10px}
+details{border-top:1px solid var(--line);padding:8px 0} details:first-of-type{margin-top:12px} summary{cursor:pointer}
+label.note{display:block;margin-top:14px}.grade{margin-top:15px}.status{min-height:1.5em;margin-top:8px}
+#comparison{margin-top:18px;overflow:auto} table{width:100%;border-collapse:collapse;margin:12px 0 0;text-align:left}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line)} th[scope=col]{color:var(--muted);font-weight:550}
+[hidden]{display:none!important} #empty{margin-top:12px}
+@media(max-width:780px){.grid{grid-template-columns:minmax(0,1fr)}.player{max-height:320px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Arabic Clip Studio Benchmark</h1><p class="muted" id="runMode"></p></div>
+  <div class="row"><button id="reveal" aria-expanded="false" aria-controls="comparison">Show model results</button><button id="save" class="primary">Save ratings</button></div>
+</header>
+<nav class="row" id="clipNav" aria-label="Clip navigation">
+  <button id="previous" aria-label="Previous clip">Previous</button>
+  <select id="clipSelect" aria-label="Choose clip"></select>
+  <button id="next" aria-label="Next clip">Next</button>
+  <span id="progress" class="muted"></span>
+</nav>
+<div id="empty" class="panel" hidden>No saved clips to review. Open the model results for the run status.</div>
+<div class="grid" id="clipReview">
+  <section class="panel">
+    <h2 id="clock"></h2>
+    <p class="muted" id="sourceLabel"></p>
+    <label for="sourceFile">Open the original recording</label><br>
+    <input id="sourceFile" type="file" accept="video/*,audio/*,.mkv,.mov">
+    <video id="player" class="player" controls playsinline preload="metadata"></video>
+    <div class="row">
+      <button id="playStart" data-play="start" disabled>Play start</button>
+      <button id="playEnd" data-play="end" disabled>Play end</button>
+      <button id="playClip" data-play="clip" disabled>Play clip</button>
+      <button id="pause" disabled>Pause</button>
+    </div>
+    <p class="status muted" id="playStatus" aria-live="polite">Open the matching source file to listen.</p>
+    <div class="evidence" id="savedAudio" hidden></div>
+  </section>
+  <section class="panel">
+    <h2>Clip transcript</h2>
+    <div class="transcript arabic" dir="auto" lang="ar" id="transcript"></div>
+    <details><summary>Words around the start</summary><div id="opening"></div></details>
+    <details><summary>Words around the end</summary><div id="ending"></div></details>
+    <div class="grade">
+      <p>Mark a clip correct when it stands on its own and both joins sound clean.</p>
+      <div class="row" role="group" aria-label="Clip rating">
+        <button data-grade="correct" aria-pressed="false">Correct</button>
+        <button data-grade="edit" aria-pressed="false">Needs edits</button>
+        <button data-grade="unusable" aria-pressed="false">Unusable</button>
+        <button id="clear">Clear rating</button>
+      </div>
+      <label class="note">Notes for this clip<textarea id="note" rows="2" maxlength="1000"></textarea></label>
+    </div>
+  </section>
+</div>
+<section id="comparison" class="panel" hidden>
+  <h2>Model results</h2>
+  <p class="muted" id="comparisonNote"></p>
+  <label><input type="checkbox" id="showAll"> Show all results, including fewer correct clips</label>
+  <table><thead><tr><th scope="col">Rank</th><th scope="col">Model</th><th scope="col">Correct / rated</th><th scope="col">Needs edits / unusable</th><th scope="col">Time &amp; power</th></tr></thead><tbody id="ranking"></tbody></table>
+  <label class="note">Missed clips you spotted<textarea id="missed" rows="2" maxlength="4000" placeholder="Recording and timestamp"></textarea></label>
+</section>
+</main>
+<script id="data" type="application/json">__BENCHMARK_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const byId = id => document.getElementById(id);
+const clips = data.clips;
+const recordings = new Map(data.recordings.map(row => [row.id, row]));
+const player = byId("player");
+const sourceFiles = new Map();
+const storageKey = "arabic-clip-benchmark-" + data.id;
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
+const ratings = {...(data.ratings || {}), ...(saved.ratings || {})};
+let current = 0;
+let mediaFor = null;
+let endAt = null;
+let canPlay = false;
+
+byId("missed").value = saved.missed_notes || data.missed_notes || "";
+byId("runMode").textContent = data.mode === "quick" ? "Short test on the same sample for each model" : "Test on the full recordings";
+function persist() {
+  try { localStorage.setItem(storageKey, JSON.stringify({ratings, missed_notes: byId("missed").value})); } catch {}
+}
+function stamp(seconds) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor(ms / 60000) % 60;
+  const s = Math.floor(ms / 1000) % 60;
+  return [h, m, s].map(n => String(n).padStart(2, "0")).join(":") + "." + String(ms % 1000).padStart(3, "0");
+}
+function elapsed(seconds) {
+  const n = Math.round(seconds);
+  return Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " sec";
+}
+function context(target, edge) {
+  target.replaceChildren();
+  for (const [key, label] of [["before", "Before"], ["crosses_cut", "At the cut"], ["after", "After"]]) {
+    const rows = edge && edge[key] || [];
+    if (!rows.length) continue;
+    const heading = document.createElement("small");
+    heading.textContent = label;
+    const body = document.createElement("p");
+    body.className = "arabic"; body.dir = "auto"; body.lang = "ar";
+    body.textContent = rows.map(row => row.timed_parts
+      ? ["before", "crosses_cut", "after"].map(side => row.timed_parts[side]?.text).filter(Boolean).join(" | ")
+      : row.text).join("\n");
+    target.append(heading, body);
+  }
+}
+function controls(active) {
+  canPlay = active;
+  for (const id of ["playStart", "playEnd", "playClip", "pause"]) byId(id).disabled = !active;
+}
+function setSource(caseId) {
+  player.pause();
+  endAt = null;
+  if (mediaFor === caseId && player.hasAttribute("src")) return;
+  mediaFor = caseId;
+  controls(false);
+  const source = sourceFiles.get(caseId);
+  byId("sourceFile").value = "";
+  if (source) {
+    player.src = source.url;
+    byId("playStatus").textContent = "Loading the recording.";
+  } else {
+    player.removeAttribute("src"); player.load();
+    byId("playStatus").textContent = "Open the matching source file to listen.";
+  }
+}
+player.addEventListener("loadedmetadata", () => {
+  const source = sourceFiles.get(mediaFor);
+  const record = recordings.get(mediaFor);
+  const matching = Number.isFinite(player.duration) && Math.abs(player.duration - record.original_duration) <= 1;
+  byId("playStatus").textContent = matching
+    ? (source.file.size !== record.original_bytes ? "The file size differs. Check it is the same recording." : "Ready to listen.")
+    : "This file has a different duration. Choose the original recording for this clip.";
+  controls(matching);
+});
+player.addEventListener("error", () => {
+  if (!player.hasAttribute("src")) return;
+  controls(false);
+  byId("playStatus").textContent = "The browser could not play this file. Try the original MP4 or listen with your usual player.";
+});
+byId("sourceFile").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const id = clips[current].recording_id;
+  const previous = sourceFiles.get(id);
+  if (previous) URL.revokeObjectURL(previous.url);
+  sourceFiles.set(id, {file, url: URL.createObjectURL(file)});
+  player.removeAttribute("src");
+  setSource(id);
+});
+async function playback(mode) {
+  if (!canPlay) return;
+  const clip = clips[current], offset = recordings.get(clip.recording_id).offset;
+  const a = offset + clip.start, b = offset + clip.end;
+  const bounds = {start: [a - 4, a + 6], end: [b - 6, b + 4], clip: [a, b]}[mode];
+  player.currentTime = Math.max(0, bounds[0]);
+  endAt = Math.min(player.duration, bounds[1]);
+  try { await player.play(); } catch {
+    byId("playStatus").textContent = "Playback could not start. Try the player’s Play button.";
+  }
+}
+for (const button of document.querySelectorAll("[data-play]"))
+  button.addEventListener("click", () => playback(button.dataset.play));
+byId("pause").addEventListener("click", () => { player.pause(); endAt = null; });
+player.addEventListener("timeupdate", () => {
+  if (endAt !== null && player.currentTime >= endAt) { player.pause(); endAt = null; }
+});
+function refreshRating() {
+  const row = ratings[clips[current].id];
+  for (const button of document.querySelectorAll("[data-grade]"))
+    button.setAttribute("aria-pressed", String(row?.verdict === button.dataset.grade));
+  byId("note").value = row?.note || "";
+  byId("progress").textContent = clips.filter(clip => ratings[clip.id]?.verdict).length + " / " + clips.length + " rated";
+  ranking();
+}
+function show(index) {
+  if (index < 0 || index >= clips.length) return;
+  current = index;
+  const clip = clips[index], record = recordings.get(clip.recording_id);
+  byId("clipSelect").value = String(index);
+  byId("previous").disabled = index === 0;
+  byId("next").disabled = index + 1 === clips.length;
+  byId("clock").textContent = stamp(record.offset + clip.start) + " – " + stamp(record.offset + clip.end);
+  byId("sourceLabel").textContent = record.recording;
+  byId("transcript").textContent = clip.selection_text || clip.title || "Transcript unavailable.";
+  context(byId("opening"), clip.opening);
+  context(byId("ending"), clip.ending);
+  const evidence = byId("savedAudio");
+  evidence.replaceChildren();
+  for (const [edge, file] of Object.entries(data.audio_evidence?.[clip.id] || {})) {
+    const label = document.createElement("small");
+    label.textContent = edge === "opening" ? "Saved audio around the start" : "Saved audio around the end";
+    const audio = document.createElement("audio");
+    audio.controls = true; audio.preload = "none"; audio.src = file;
+    evidence.append(label, audio);
+  }
+  evidence.hidden = !evidence.childElementCount;
+  setSource(record.id);
+  refreshRating();
+}
+function ranking() {
+  const rows = data.profiles.map(model => {
+    const done = !model.runtime_changed && model.runs.length === recordings.size && recordings.size > 0 &&
+                 model.runs.every(run => run.state === "done" && Number.isFinite(run.seconds));
+    const ids = new Set(model.runs.flatMap(run => run.clips));
+    const rated = [...ids].every(id => ["correct","edit","unusable"].includes(ratings[id]?.verdict));
+    const count = [...ids].filter(id => ratings[id]?.verdict === "correct").length;
+    const seconds = model.runs.reduce((sum, run) => sum + (run.seconds || 0), 0);
+    const edits = [...ids].filter(id => ratings[id]?.verdict === "edit").length;
+    const unusable = [...ids].filter(id => ratings[id]?.verdict === "unusable").length;
+    const power = model.runs.some(run => run.power === "battery") ? "battery observed" :
+      model.runs.length && model.runs.every(run => run.power === "ac") ? "plugged in" : "power unknown";
+    return {...model, done, rated, count, seconds, edits, unusable, power};
+  });
+  const baseline = rows.find(row => row.profile === "qwen9");
+  const comparable = row => row.done && row.rated;
+  const showingAll = byId("showAll").checked;
+  const ranked = rows.filter(comparable).sort((a,b) => b.count - a.count || a.unusable - b.unusable || a.edits - b.edits);
+  const list = ranked.filter(row => showingAll || !baseline || !comparable(baseline) ||
+    row.profile === baseline.profile || row.count > baseline.count ||
+    row.count === baseline.count);
+  const tbody = byId("ranking");
+  tbody.replaceChildren();
+  let position = 0, previousGrade = null;
+  for (const row of [...list, ...rows.filter(row => !comparable(row))]) {
+    const status = row.runtime_changed ? "Model or runtime changed" :
+      !row.runs.length ? "Awaiting run" : row.runs.map(run => run.state).join(", ");
+    const tr = document.createElement("tr");
+    const grade = [row.count, row.unusable, row.edits].join(":");
+    if (comparable(row) && grade !== previousGrade) { position++; previousGrade = grade; }
+    const cells = [comparable(row) ? String(position) : "—", row.name,
+                   comparable(row) ? row.count + " / " + (row.count + row.edits + row.unusable) :
+                     row.done ? "Review pending" : "—",
+                   comparable(row) ? row.edits + " / " + row.unusable : "—",
+                   row.done ? elapsed(row.seconds) + " · " + row.power : status];
+    for (const entry of cells) {
+      const td = document.createElement("td");
+      td.textContent = entry; tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  byId("comparisonNote").textContent = "Only fully rated, finished runs on the same recordings are ranked. More correct clips wins; ties favour fewer unusable cuts, then fewer edits. Time is shown separately, never used for ranking.";
+}
+if (clips.length) {
+  clips.forEach((clip, index) => {
+    const opt = document.createElement("option");
+    opt.value = index;
+    opt.textContent = "Clip " + (index + 1) + " · " + recordings.get(clip.recording_id).recording;
+    byId("clipSelect").append(opt);
+  });
+  byId("previous").onclick = () => show(current - 1);
+  byId("next").onclick = () => show(current + 1);
+  byId("clipSelect").onchange = e => show(Number(e.target.value));
+  for (const button of document.querySelectorAll("[data-grade]")) button.onclick = () => {
+    ratings[clips[current].id] = {verdict: button.dataset.grade, note: byId("note").value};
+    persist(); refreshRating();
+  };
+  byId("note").oninput = e => {
+    const id = clips[current].id;
+    ratings[id] = {...ratings[id], note: e.target.value};
+    persist();
+  };
+  byId("clear").onclick = () => {
+    delete ratings[clips[current].id];
+    persist(); refreshRating();
+  };
+  show(0);
+} else {
+  byId("clipReview").hidden = true;
+  byId("clipNav").hidden = true;
+  byId("empty").hidden = false;
+  ranking();
+}
+byId("missed").oninput = persist;
+byId("showAll").onchange = ranking;
+byId("reveal").onclick = () => {
+  const view = byId("comparison");
+  view.hidden = !view.hidden;
+  byId("reveal").setAttribute("aria-expanded", String(!view.hidden));
+  byId("reveal").textContent = view.hidden ? "Show model results" : "Hide model results";
+  if (!view.hidden) view.scrollIntoView({block:"nearest"});
+};
+byId("save").onclick = () => {
+  const judged = Object.fromEntries(Object.entries(ratings).filter(([,row]) => row.verdict));
+  const file = new Blob([JSON.stringify({benchmark_id: data.id, ratings: judged,
+      missed_notes: byId("missed").value}, null, 2)], {type:"application/json"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = "ArabicClipStudio_ratings.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+</script>
+</body>
+</html>
