@@ -2,6 +2,8 @@
 
 Turn long Arabic recordings into shorter clips with captions. The editor opens in your browser and runs on your Windows PC. It does not post your clips online.
 
+Built with help from AI. The app can also use a local model to suggest clips.
+
 ## Start on Windows
 
 1. Extract both folders somewhere writable. Use standard 64-bit Python 3.11, 3.12 or 3.13 with the Python launcher. Open **ArabicClipStudio → Open Arabic Clip Studio.bat**. The first run sets up an isolated Python environment and FFmpeg. Keep the terminal open.
